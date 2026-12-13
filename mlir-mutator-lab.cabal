@@ -1,0 +1,51 @@
+cabal-version:      2.4
+name:               mlir-mutator-lab
+version:            0.0.0.0
+synopsis:           Mutation algebra lab and offline analysis companion for mlir-mutator
+description:
+  Design lab for the mlir-mutator fuzzing infrastructure: mutation
+  strategies are worked out here as typed term algebras and
+  law-checked equational derivations before they become C++ passes.
+  Also hosts offline, batch analysis of campaign text artifacts
+  (corpus triage, report analytics, strategy auditing).
+  Standalone CLI tools; never in the fuzzing hot loop, never linked
+  against MLIR.
+license:            Apache-2.0
+license-file:       LICENSE
+author:             LiRvs
+maintainer:         1753531985@qq.com
+build-type:         Simple
+extra-doc-files:    README.md
+                  , ROADMAP.md
+                  , CHANGELOG.md
+                  , docs/00-goals-and-scope.md
+                  , docs/design/p1-typed-term-algebra.md
+                  , docs/dev/p1-implementation-notes.md
+
+library
+  hs-source-dirs:   src
+  exposed-modules:  MLIR.Mutator.Lab
+                  , MLIR.Mutator.Lab.Arith.Expr
+                  , MLIR.Mutator.Lab.Arith.Parse
+                  , MLIR.Mutator.Lab.Arith.Print
+                  , MLIR.Mutator.Lab.Arith.Types
+  build-depends:    base >=4.17 && <5
+                  , containers >=0.6 && <0.9
+                  , megaparsec >=9.0 && <10
+                  , text >=1.2 && <3
+                  , transformers >=0.5 && <0.8
+  default-language: GHC2021
+  default-extensions: OverloadedStrings
+  ghc-options:      -Wall
+
+test-suite mutator-lab-test
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Spec.hs
+  build-depends:    base
+                  , mlir-mutator-lab
+                  , QuickCheck >=2.14 && <2.19
+                  , text >=1.2 && <3
+  default-language: GHC2021
+  default-extensions: OverloadedStrings
+  ghc-options:      -Wall
