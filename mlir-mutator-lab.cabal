@@ -1,0 +1,16 @@
+cabal-version:      2.4
+name:               mlir-mutator-lab
+version:            0.0.0.0
+synopsis:           Mutation algebra lab for mlir-mutator
+license:            Apache-2.0
+license-file:       LICENSE
+author:             LiRvs
+maintainer:         1753531985@qq.com
+build-type:         Simple
+
+library
+  hs-source-dirs:   src
+  exposed-modules:  MLIR.Mutator.Lab
+  build-depends:    base >=4.17 && <5
+  default-language: GHC2021
+  ghc-options:      -Wall
