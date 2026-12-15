@@ -1,7 +1,11 @@
 module MLIR.Mutator.Lab
-  ( module Parser
+  ( module Expr
+  , module Parser
   , module Syntax
+  , module Types
   ) where
 
+import MLIR.Mutator.Lab.Arith.Expr as Expr
+import MLIR.Mutator.Lab.Arith.Types as Types
 import MLIR.Mutator.Lab.Parser as Parser
 import MLIR.Mutator.Lab.Syntax as Syntax

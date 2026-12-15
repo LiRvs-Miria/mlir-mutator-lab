@@ -1,33 +1,11 @@
 module MLIR.Mutator.Lab.Syntax
   ( Module (..)
-  , Op (..)
-  , MlirType (..)
-  , showType
   ) where
 
-import Data.Text (Text)
-import Data.Text qualified as T
+import MLIR.Mutator.Lab.Arith.Expr (SomeExpr)
 
--- | A minimal MLIR module holding a sequence of operations.
+-- | 最小 MLIR 模块：SSA 名字在解析时消解，只保留最终的类型化项。
 newtype Module = Module
-  { moduleOps :: [Op]
+  { moduleResult :: SomeExpr
   }
   deriving (Eq, Show)
-
--- | Operations supported by the minimal parser.
-data Op
-  = ConstOp
-      { opResult :: Text
-      , opValue :: Integer
-      , opType :: MlirType
-      }
-  deriving (Eq, Show)
-
--- | Integer scalar types of the form @i8@, @i32@, etc.
-newtype MlirType = IntType
-  { typeBits :: Int
-  }
-  deriving (Eq, Show)
-
-showType :: MlirType -> Text
-showType (IntType bits) = "i" <> T.pack (show bits)

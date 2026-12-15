@@ -7,13 +7,17 @@ license-file:       LICENSE
 author:             LiRvs
 maintainer:         1753531985@qq.com
 build-type:         Simple
+extra-source-files: tests/cases/*.mlir
 
 library
   hs-source-dirs:   src
   exposed-modules:  MLIR.Mutator.Lab
+                  , MLIR.Mutator.Lab.Arith.Expr
+                  , MLIR.Mutator.Lab.Arith.Types
                   , MLIR.Mutator.Lab.Parser
                   , MLIR.Mutator.Lab.Syntax
   build-depends:    base >=4.17 && <5
+                  , containers >=0.6 && <0.9
                   , megaparsec >=9.0 && <10
                   , text >=1.2 && <3
   default-language: GHC2021
