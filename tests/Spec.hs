@@ -24,6 +24,14 @@ expectRight name result expected =
             )
           exitFailure
 
+expectTrue :: String -> Bool -> IO ()
+expectTrue name ok =
+  if ok
+    then putStrLn ("PASS: " ++ name)
+    else do
+      putStrLn ("FAIL: " ++ name)
+      exitFailure
+
 expectLeft :: Show a => String -> Either String a -> IO ()
 expectLeft name result =
   case result of
@@ -159,6 +167,55 @@ main = do
           exitFailure
 
   mapM_ runLawCase lawCases
+
+  deriveInput <- parseModuleFile "tests/cases/derive-multi.mlir"
+  case deriveInput of
+    Left err -> do
+      putStrLn ("FAIL: 单步推导输入解析失败: " ++ show err)
+      exitFailure
+    Right m -> do
+      expectTrue "单步推导可复现" (deriveModuleOnce 0 m == deriveModuleOnce 0 m)
+      case deriveModuleOnce 0 m of
+        Nothing -> expectTrue "单步推导 seed 0 有结果" False
+        Just (law, pos, Module r) ->
+          expectTrue
+            "单步推导 seed 0 命中根节点 mul-one"
+            ( law == "mul-one"
+                && pos == []
+                && printModule (Module r)
+                  == ( "module {\n"
+                         <> "  %0 = arith.constant 5 : i8\n"
+                         <> "  %1 = arith.constant 0 : i8\n"
+                         <> "  %2 = arith.addi %0, %1 : i8\n"
+                         <> "}\n"
+                     )
+            )
+      case deriveModuleOnce 2 m of
+        Nothing -> expectTrue "单步推导 seed 2 有结果" False
+        Just (law, pos, Module r) ->
+          expectTrue
+            "单步推导 seed 2 命中子节点 add-zero"
+            ( law == "add-zero"
+                && pos == [GoLeft]
+                && printModule (Module r)
+                  == ( "module {\n"
+                         <> "  %0 = arith.constant 5 : i8\n"
+                         <> "  %1 = arith.constant 1 : i8\n"
+                         <> "  %2 = arith.muli %0, %1 : i8\n"
+                         <> "}\n"
+                     )
+            )
+      let reachableLaws = [law | s <- [0 .. 5], Just (law, _, _) <- [deriveModuleOnce s m]]
+      expectTrue
+        "不同种子可命中不同律"
+        ("mul-one" `elem` reachableLaws && "add-zero" `elem` reachableLaws)
+
+  basicForDerive <- parseModuleFile "tests/cases/basic.mlir"
+  case basicForDerive of
+    Right bm -> expectTrue "无可应用律时返回 Nothing" (deriveModuleOnce 0 bm == Nothing)
+    Left err -> do
+      putStrLn ("FAIL: basic.mlir 解析失败: " ++ show err)
+      exitFailure
 
   where
     mapLeft f = either (Left . f) Right

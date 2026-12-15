@@ -12,6 +12,7 @@ extra-source-files: tests/cases/*.mlir
 library
   hs-source-dirs:   src
   exposed-modules:  MLIR.Mutator.Lab
+                  , MLIR.Mutator.Lab.Arith.Derive
                   , MLIR.Mutator.Lab.Arith.Expr
                   , MLIR.Mutator.Lab.Arith.Laws
                   , MLIR.Mutator.Lab.Arith.Print

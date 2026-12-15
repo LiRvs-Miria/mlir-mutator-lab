@@ -1,5 +1,6 @@
 module MLIR.Mutator.Lab
-  ( module Expr
+  ( module Derive
+  , module Expr
   , module Laws
   , module Parser
   , module Print
@@ -7,6 +8,7 @@ module MLIR.Mutator.Lab
   , module Types
   ) where
 
+import MLIR.Mutator.Lab.Arith.Derive as Derive
 import MLIR.Mutator.Lab.Arith.Expr as Expr
 import MLIR.Mutator.Lab.Arith.Laws as Laws
 import MLIR.Mutator.Lab.Arith.Print as Print
