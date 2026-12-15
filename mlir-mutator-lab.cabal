@@ -11,6 +11,32 @@ build-type:         Simple
 library
   hs-source-dirs:   src
   exposed-modules:  MLIR.Mutator.Lab
+                  , MLIR.Mutator.Lab.Parser
+                  , MLIR.Mutator.Lab.Syntax
   build-depends:    base >=4.17 && <5
+                  , megaparsec >=9.0 && <10
+                  , text >=1.2 && <3
   default-language: GHC2021
+  default-extensions: OverloadedStrings
+  ghc-options:      -Wall
+
+executable mlir-mutator-lab
+  hs-source-dirs:   app
+  main-is:          Main.hs
+  build-depends:    base >=4.17 && <5
+                  , mlir-mutator-lab
+                  , text >=1.2 && <3
+  default-language: GHC2021
+  default-extensions: OverloadedStrings
+  ghc-options:      -Wall
+
+test-suite mutator-lab-test
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   tests
+  main-is:          Spec.hs
+  build-depends:    base >=4.17 && <5
+                  , mlir-mutator-lab
+                  , text >=1.2 && <3
+  default-language: GHC2021
+  default-extensions: OverloadedStrings
   ghc-options:      -Wall
