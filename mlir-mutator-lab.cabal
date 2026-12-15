@@ -13,6 +13,7 @@ library
   hs-source-dirs:   src
   exposed-modules:  MLIR.Mutator.Lab
                   , MLIR.Mutator.Lab.Arith.Expr
+                  , MLIR.Mutator.Lab.Arith.Print
                   , MLIR.Mutator.Lab.Arith.Types
                   , MLIR.Mutator.Lab.Parser
                   , MLIR.Mutator.Lab.Syntax
@@ -20,6 +21,7 @@ library
                   , containers >=0.6 && <0.9
                   , megaparsec >=9.0 && <10
                   , text >=1.2 && <3
+                  , transformers >=0.5 && <0.8
   default-language: GHC2021
   default-extensions: OverloadedStrings
   ghc-options:      -Wall
