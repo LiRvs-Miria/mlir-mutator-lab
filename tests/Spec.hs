@@ -1,6 +1,7 @@
 module Main (main) where
 
 import Data.Text (Text)
+import Data.Text qualified as T
 import MLIR.Mutator.Lab
 import System.Exit (exitFailure)
 
@@ -30,6 +31,68 @@ expectLeft name result =
     Right actual -> do
       putStrLn ("FAIL: " ++ name ++ ": expected failure, got " ++ show actual)
       exitFailure
+
+applyLawToSome :: Law -> SomeExpr -> Maybe SomeExpr
+applyLawToSome law (SomeExpr w e) = SomeExpr w <$> lawApply law e
+
+lawCases :: [(Text, FilePath, FilePath)]
+lawCases =
+  [ ( "add-zero"
+    , "tests/cases/law-add-zero.mlir"
+    , "tests/cases/law-add-zero.expected.mlir"
+    )
+  , ( "sub-self"
+    , "tests/cases/law-sub-self.mlir"
+    , "tests/cases/law-sub-self.expected.mlir"
+    )
+  , ( "sub-zero"
+    , "tests/cases/law-sub-zero.mlir"
+    , "tests/cases/law-sub-zero.expected.mlir"
+    )
+  , ( "mul-one"
+    , "tests/cases/law-mul-one.mlir"
+    , "tests/cases/law-mul-one.expected.mlir"
+    )
+  , ( "mul-zero"
+    , "tests/cases/law-mul-zero.mlir"
+    , "tests/cases/law-mul-zero.expected.mlir"
+    )
+  ]
+
+runLawCase :: (Text, FilePath, FilePath) -> IO ()
+runLawCase (lawNameText, inputPath, expectedPath) = do
+  inputResult <- parseModuleFile inputPath
+  expectedResult <- parseModuleFile expectedPath
+  case (inputResult, expectedResult) of
+    (Left err, _) -> do
+      putStrLn ("FAIL: 律 " ++ T.unpack lawNameText ++ " 输入解析失败: " ++ show err)
+      exitFailure
+    (_, Left err) -> do
+      putStrLn ("FAIL: 律 " ++ T.unpack lawNameText ++ " 期望解析失败: " ++ show err)
+      exitFailure
+    (Right (Module input), Right (Module expected)) ->
+      case findLaw lawNameText of
+        Nothing -> do
+          putStrLn ("FAIL: 找不到律 " ++ T.unpack lawNameText)
+          exitFailure
+        Just law ->
+          case applyLawToSome law input of
+            Nothing -> do
+              putStrLn ("FAIL: 律 " ++ T.unpack lawNameText ++ " 未匹配")
+              exitFailure
+            Just actual
+              | actual == expected ->
+                  putStrLn ("PASS: 律 " ++ T.unpack lawNameText ++ " (MLIR)")
+              | otherwise -> do
+                  putStrLn
+                    ( "FAIL: 律 "
+                        ++ T.unpack lawNameText
+                        ++ ": expected "
+                        ++ show expected
+                        ++ ", got "
+                        ++ show actual
+                    )
+                  exitFailure
 
 main :: IO ()
 main = do
@@ -84,7 +147,7 @@ main = do
       if printModule m == printed
         then putStrLn "PASS: printModule 确定性输出"
         else do
-          putStrLn ("FAIL: printModule: got\n" ++ show printed)
+          putStrLn "FAIL: printModule 确定性输出"
           exitFailure
       case parseModule (printModule m) of
         Right m' | m' == m -> putStrLn "PASS: printModule 往返"
@@ -94,6 +157,8 @@ main = do
         Left err -> do
           putStrLn ("FAIL: printModule 往返解析失败: " ++ show err)
           exitFailure
+
+  mapM_ runLawCase lawCases
 
   where
     mapLeft f = either (Left . f) Right

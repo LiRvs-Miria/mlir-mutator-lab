@@ -68,7 +68,7 @@ pOp env = do
     fail (T.unpack ("重复定义 " <> result))
   _ <- symbol "="
   _ <- symbol "arith."
-  op <- choice [symbol "constant", symbol "addi"]
+  op <- choice [symbol "constant", symbol "addi", symbol "subi", symbol "muli"]
   case op of
     "constant" -> do
       value <- lexeme (L.signed sc L.decimal)
@@ -76,7 +76,7 @@ pOp env = do
       tyText <- lexeme pIntTypeText
       se <- buildConst value tyText
       pure (insertResult result se env)
-    "addi" -> do
+    _ -> do
       a <- pSsaName
       _ <- symbol ","
       b <- pSsaName
@@ -84,9 +84,8 @@ pOp env = do
       tyText <- lexeme pIntTypeText
       (seA, env1) <- consumeOperand env a
       (seB, env2) <- consumeOperand env1 b
-      se <- buildAddi seA seB tyText
+      se <- buildBin op seA seB tyText
       pure (insertResult result se env2)
-    _ -> fail ("未知操作 arith." <> T.unpack op)
 
 pSsaName :: P Text
 pSsaName = lexeme $ do
@@ -138,14 +137,18 @@ buildConst value tyText =
         Left err -> fail (T.unpack (renderArithError err))
         Right expr -> pure (SomeExpr w expr)
 
-buildAddi :: SomeExpr -> SomeExpr -> Text -> P SomeExpr
-buildAddi a b tyText =
+buildBin :: Text -> SomeExpr -> SomeExpr -> Text -> P SomeExpr
+buildBin op a b tyText =
   case parseWidthText tyText of
     Nothing -> fail (T.unpack ("未知类型 " <> tyText))
     Just (SomeWidth w) -> withKnownWidth w $ do
       ea <- either (fail . T.unpack) pure (operandAs a w)
       eb <- either (fail . T.unpack) pure (operandAs b w)
-      pure (SomeExpr w (mkAddI ea eb))
+      case op of
+        "addi" -> pure (SomeExpr w (mkAddI ea eb))
+        "subi" -> pure (SomeExpr w (mkSubI ea eb))
+        "muli" -> pure (SomeExpr w (mkMulI ea eb))
+        _ -> fail ("未知操作 arith." <> T.unpack op)
 
 -- | 从文本解析一个模块。
 parseModule :: Text -> Either Text Module
