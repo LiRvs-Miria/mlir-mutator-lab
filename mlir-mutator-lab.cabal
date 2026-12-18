@@ -19,12 +19,10 @@ library
                   , Arith.Print
                   , Arith.Types
                   , Parser
-                  , Syntax
   build-depends:    base >=4.17 && <5
                   , containers >=0.6 && <0.9
                   , megaparsec >=9.0 && <10
                   , text >=1.2 && <3
-                  , transformers >=0.5 && <0.8
   default-language: GHC2021
   default-extensions: OverloadedStrings
   ghc-options:      -Wall

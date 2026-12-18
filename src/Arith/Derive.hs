@@ -5,7 +5,6 @@ module Arith.Derive
   , Derivation (..)
   , deriveOnce
   , deriveSome
-  , deriveModuleOnce
   ) where
 
 import Data.Bits (shiftR, xor)
@@ -14,7 +13,6 @@ import Data.Word (Word64)
 
 import Arith.Expr
 import Arith.Laws
-import Syntax (Module (..))
 
 -- | 从根到被重写子项的位置路径。
 data Step = GoLeft | GoRight | GoChild
@@ -51,37 +49,29 @@ lawPositions law e =
       [ (GoLeft : p, op r b) | (p, r) <- lawPositions law a ]
         ++ [ (GoRight : p, op a r) | (p, r) <- lawPositions law b ]
 
--- | 按种子从可应用律中随机选一条，再从其可应用位置中随机选一个。
--- 同 (seed, term) 始终产生相同结果。
+-- | 全部 (律, 位置, 重写结果) 候选。
+candidates :: Expr w -> [(Law, [Step], Expr w)]
+candidates e =
+  [ (law, pos, result)
+  | law <- minimalLaws
+  , (pos, result) <- lawPositions law e
+  ]
+
+-- | 按种子从候选中选一个。同 (seed, term) 总产生相同结果。
 deriveOnce :: Int -> Expr w -> Maybe (Derivation w)
 deriveOnce seed e =
-  case lawCandidates of
+  case candidates e of
     [] -> Nothing
-    _ ->
-      let (lawIdx, gen1) = nextIndex (length lawCandidates) (Gen (fromIntegral seed))
-          (law, positions) = lawCandidates !! lawIdx
-          (posIdx, _) = nextIndex (length positions) gen1
-          (pos, result) = positions !! posIdx
+    cs ->
+      let (i, _) = nextIndex (length cs) (Gen (fromIntegral seed))
+          (law, pos, result) = cs !! i
        in Just (Derivation (lawName law) pos result)
-  where
-    lawCandidates =
-      [ (law, positions)
-      | law <- minimalLaws
-      , let positions = lawPositions law e
-      , not (null positions)
-      ]
 
 -- | 对存在类型项做单步推导。
 deriveSome :: Int -> SomeExpr -> Maybe (Text, [Step], SomeExpr)
 deriveSome seed (SomeExpr w e) = do
   Derivation name pos result <- deriveOnce seed e
   pure (name, pos, SomeExpr w result)
-
--- | 对模块结果做单步推导。
-deriveModuleOnce :: Int -> Module -> Maybe (Text, [Step], Module)
-deriveModuleOnce seed (Module se) = do
-  (name, pos, result) <- deriveSome seed se
-  pure (name, pos, Module result)
 
 -- 确定性伪随机数（SplitMix64）。
 newtype Gen = Gen Word64

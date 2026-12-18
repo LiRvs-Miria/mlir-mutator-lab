@@ -8,9 +8,6 @@ module Arith.Expr
   ( Expr (..)
   , SomeExpr (..)
   , mkConstI
-  , mkAddI
-  , mkSubI
-  , mkMulI
   , mkExtSI
   , mkTruncI
   , resultWidth
@@ -124,18 +121,6 @@ mkConstI v =
    in if lo <= v && v <= hi
         then Right (ConstI w v)
         else Left (ConstOutOfRange (SomeWidth w) v)
-
--- | @arith.addi@ —— 全函数：同宽操作数由类型保证。
-mkAddI :: KnownWidth w => Expr w -> Expr w -> Expr w
-mkAddI = AddI sWidth
-
--- | @arith.subi@ —— 全函数，同宽由构造保证。
-mkSubI :: KnownWidth w => Expr w -> Expr w -> Expr w
-mkSubI = SubI sWidth
-
--- | @arith.muli@ —— 全函数，同宽由构造保证。
-mkMulI :: KnownWidth w => Expr w -> Expr w -> Expr w
-mkMulI = MulI sWidth
 
 -- | @arith.extsi@ —— 目标宽度必须严格宽于源宽度。
 mkExtSI :: KnownWidth w' => Expr w -> Either ArithError (Expr w')

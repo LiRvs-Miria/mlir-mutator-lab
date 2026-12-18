@@ -114,7 +114,7 @@ runLawCase (lawNameText, inputPath, expectedPath) = do
     (_, Left err) -> do
       putStrLn ("FAIL: 律 " ++ T.unpack lawNameText ++ " 期望解析失败: " ++ show err)
       exitFailure
-    (Right (Module input), Right (Module expected)) ->
+    (Right input, Right expected) ->
       case findLaw lawNameText of
         Nothing -> do
           putStrLn ("FAIL: 找不到律 " ++ T.unpack lawNameText)
@@ -144,17 +144,15 @@ main = do
   expectRight
     "basic.mlir"
     (mapLeft show basic)
-    (Module (SomeExpr SW16 (ExtSI SW8 (ConstI SW8 7) SW16)))
+    (SomeExpr SW16 (ExtSI SW8 (ConstI SW8 7) SW16))
 
   add <- parseModuleFile "tests/cases/add.mlir"
   expectRight
     "add.mlir"
     (mapLeft show add)
-    ( Module
-        ( SomeExpr
-            SW8
-            (AddI SW8 (ConstI SW8 (-7)) (ConstI SW8 1))
-        )
+    ( SomeExpr
+        SW8
+        (AddI SW8 (ConstI SW8 (-7)) (ConstI SW8 1))
     )
 
   expectLeft
@@ -211,7 +209,7 @@ main = do
             "module {\n  %0 = arith.constant -7 : i8\n  %1 = arith.extsi %0 : i8 to i32\n}\n"
         )
     )
-    (Module (SomeExpr SW32 (ExtSI SW8 (ConstI SW8 (-7)) SW32)))
+    (SomeExpr SW32 (ExtSI SW8 (ConstI SW8 (-7)) SW32))
 
   expectLeft
     "extsi 同宽被拒绝"
@@ -283,15 +281,15 @@ main = do
       putStrLn ("FAIL: 单步推导输入解析失败: " ++ show err)
       exitFailure
     Right m -> do
-      expectTrue "单步推导可复现" (deriveModuleOnce 0 m == deriveModuleOnce 0 m)
-      case deriveModuleOnce 0 m of
+      expectTrue "单步推导可复现" (deriveSome 0 m == deriveSome 0 m)
+      case deriveSome 0 m of
         Nothing -> expectTrue "单步推导 seed 0 有结果" False
-        Just (law, pos, Module r) ->
+        Just (law, pos, r) ->
           expectTrue
             "单步推导 seed 0 命中根节点 mul-one"
             ( law == "mul-one"
                 && pos == []
-                && printModule (Module r)
+                && printModule r
                   == ( "module {\n"
                          <> "  %0 = arith.constant 5 : i8\n"
                          <> "  %1 = arith.constant 0 : i8\n"
@@ -299,14 +297,14 @@ main = do
                          <> "}\n"
                      )
             )
-      case deriveModuleOnce 2 m of
+      case deriveSome 2 m of
         Nothing -> expectTrue "单步推导 seed 2 有结果" False
-        Just (law, pos, Module r) ->
+        Just (law, pos, r) ->
           expectTrue
             "单步推导 seed 2 命中子节点 add-zero"
             ( law == "add-zero"
                 && pos == [GoLeft]
-                && printModule (Module r)
+                && printModule r
                   == ( "module {\n"
                          <> "  %0 = arith.constant 5 : i8\n"
                          <> "  %1 = arith.constant 1 : i8\n"
@@ -314,14 +312,14 @@ main = do
                          <> "}\n"
                      )
             )
-      let reachableLaws = [law | s <- [0 .. 5], Just (law, _, _) <- [deriveModuleOnce s m]]
+      let reachableLaws = [law | s <- [0 .. 5], Just (law, _, _) <- [deriveSome s m]]
       expectTrue
         "不同种子可命中不同律"
         ("mul-one" `elem` reachableLaws && "add-zero" `elem` reachableLaws)
 
   basicForDerive <- parseModuleFile "tests/cases/basic.mlir"
   case basicForDerive of
-    Right bm -> expectTrue "无可应用律时返回 Nothing" (deriveModuleOnce 0 bm == Nothing)
+    Right bm -> expectTrue "无可应用律时返回 Nothing" (deriveSome 0 bm == Nothing)
     Left err -> do
       putStrLn ("FAIL: basic.mlir 解析失败: " ++ show err)
       exitFailure
@@ -330,13 +328,13 @@ main = do
   expectTrue "eval i8 (-7) = 249" (evalExpr (ConstI SW8 (-7)) == 249)
   expectTrue
     "eval addi 127+1 回绕为 128"
-    (evalExpr (mkAddI (ConstI SW8 127) (ConstI SW8 1)) == 128)
+    (evalExpr (AddI SW8 (ConstI SW8 127) (ConstI SW8 1)) == 128)
   expectTrue
     "eval subi 0-1 = 255"
-    (evalExpr (mkSubI (ConstI SW8 0) (ConstI SW8 1)) == 255)
+    (evalExpr (SubI SW8 (ConstI SW8 0) (ConstI SW8 1)) == 255)
   expectTrue
     "eval muli 16*16 回绕为 0"
-    (evalExpr (mkMulI (ConstI SW8 16) (ConstI SW8 16)) == 0)
+    (evalExpr (MulI SW8 (ConstI SW8 16) (ConstI SW8 16)) == 0)
   expectTrue
     "eval extsi i8 (-1) -> i32 = 2^32-1"
     ( evalExpr (mustRight (mkExtSI (ConstI SW8 (-1)) :: Either ArithError (Expr W32)))
@@ -355,9 +353,9 @@ main = do
   -- 含 extsi/trunci 的项：200（i16）截断到 i8 再符号扩展到 i32，乘 1。
   let convTerm :: Expr W32
       convTerm =
-        let t = mustRight (mkTruncI (mkAddI (ConstI SW16 200) (ConstI SW16 0)) :: Either ArithError (Expr W8))
+        let t = mustRight (mkTruncI (AddI SW16 (ConstI SW16 200) (ConstI SW16 0)) :: Either ArithError (Expr W8))
             e = mustRight (mkExtSI t :: Either ArithError (Expr W32))
-         in mkMulI e (ConstI SW32 1)
+         in MulI SW32 e (ConstI SW32 1)
   expectTrue "eval convTerm = 2^32-56" (evalExpr convTerm == 2 ^ (32 :: Int) - 56)
   expectTrue
     "eval (derive t) == eval t (convTerm, seed 0..63)"
@@ -386,9 +384,9 @@ main = do
         expectTrue
           ("eval (derive t) == eval t (" ++ p ++ ", seed 0..63)")
           ( and
-              [ case deriveModuleOnce s m of
+              [ case deriveSome s m of
                   Nothing -> True
-                  Just (_, _, m') -> evalModule m' == evalModule m
+                  Just (_, _, m') -> evalSomeExpr m' == evalSomeExpr m
               | s <- [0 .. 63]
               ]
           )
@@ -399,7 +397,7 @@ main = do
   runProp
     "QC roundtrip：printModule ∘ parseModule = id"
     ( forAllShrink genSomeExpr shrinkSomeExpr $ \se ->
-        parseModule (printModule (Module se)) === Right (Module se)
+        parseModule (printModule se) === Right se
     )
   runProp
     "QC eval (derive t) == eval t"

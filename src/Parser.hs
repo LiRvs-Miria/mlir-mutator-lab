@@ -21,7 +21,6 @@ import Text.Megaparsec.Char.Lexer qualified as L
 
 import Arith.Expr
 import Arith.Types
-import Syntax
 
 type P = Parsec Void Text
 
@@ -34,6 +33,16 @@ lexeme = L.lexeme sc
 symbol :: Text -> P Text
 symbol = L.symbol sc
 
+-- | op 的解析期表示；和类型取代字符串分发，后续 case 全部穷尽。
+data Op
+  = ConstOp
+  | BinOp BinOp
+  | ConvOp ConvOp
+
+data BinOp = AddOp | SubOp | MulOp
+
+data ConvOp = ExtOp | TruncOp
+
 -- | 解析期环境：仍存活（未被消费）的定义，以及出现过的全部定义名。
 data ResolveEnv = ResolveEnv
   { live :: Map Text SomeExpr
@@ -43,14 +52,14 @@ data ResolveEnv = ResolveEnv
 emptyEnv :: ResolveEnv
 emptyEnv = ResolveEnv M.empty S.empty
 
-pModule :: P Module
+pModule :: P SomeExpr
 pModule = do
   _ <- symbol "module"
   _ <- symbol "{"
   env <- pLines emptyEnv
   _ <- symbol "}"
   case M.toList (live env) of
-    [(_, result)] -> pure (Module result)
+    [(_, result)] -> pure result
     _ -> fail "存在未使用的值或共享使用（仅支持树形 SSA）"
 
 -- | 逐行解析并消解 SSA 名字；每行结束后更新存活定义环境。
@@ -68,39 +77,23 @@ pOp env = do
     fail (T.unpack ("重复定义 " <> result))
   _ <- symbol "="
   _ <- symbol "arith."
-  op <- choice [symbol "constant", symbol "addi", symbol "subi", symbol "muli", symbol "extsi", symbol "trunci"]
+  op <- choice
+    [ ConstOp <$ symbol "constant"
+    , BinOp AddOp <$ symbol "addi"
+    , BinOp SubOp <$ symbol "subi"
+    , BinOp MulOp <$ symbol "muli"
+    , ConvOp ExtOp <$ symbol "extsi"
+    , ConvOp TruncOp <$ symbol "trunci"
+    ]
   case op of
-    "constant" -> do
+    ConstOp -> do
       value <- lexeme (L.signed sc L.decimal)
       _ <- symbol ":"
       tyText <- lexeme pIntTypeText
       se <- buildConst value tyText
       pure (insertResult result se env)
-    "addi" -> pBinOp env result op
-    "subi" -> pBinOp env result op
-    "muli" -> pBinOp env result op
-    _ -> do
-      -- extsi / trunci：%a : iSrc to iDst
-      a <- pSsaName
-      _ <- symbol ":"
-      srcTy <- lexeme pIntTypeText
-      _ <- symbol "to"
-      dstTy <- lexeme pIntTypeText
-      (seA, env1) <- consumeOperand env a
-      se <- buildConv op seA srcTy dstTy
-      pure (insertResult result se env1)
-
-pBinOp :: ResolveEnv -> Text -> Text -> P ResolveEnv
-pBinOp env result op = do
-  a <- pSsaName
-  _ <- symbol ","
-  b <- pSsaName
-  _ <- symbol ":"
-  tyText <- lexeme pIntTypeText
-  (seA, env1) <- consumeOperand env a
-  (seB, env2) <- consumeOperand env1 b
-  se <- buildBin op seA seB tyText
-  pure (insertResult result se env2)
+    BinOp b -> pBinOp env result b
+    ConvOp c -> pConvOp env result c
 
 pSsaName :: P Text
 pSsaName = lexeme $ do
@@ -152,22 +145,44 @@ buildConst value tyText =
         Left err -> fail (T.unpack (renderArithError err))
         Right expr -> pure (SomeExpr w expr)
 
-buildBin :: Text -> SomeExpr -> SomeExpr -> Text -> P SomeExpr
+pBinOp :: ResolveEnv -> Text -> BinOp -> P ResolveEnv
+pBinOp env result op = do
+  a <- pSsaName
+  _ <- symbol ","
+  b <- pSsaName
+  _ <- symbol ":"
+  tyText <- lexeme pIntTypeText
+  (seA, env1) <- consumeOperand env a
+  (seB, env2) <- consumeOperand env1 b
+  se <- buildBin op seA seB tyText
+  pure (insertResult result se env2)
+
+buildBin :: BinOp -> SomeExpr -> SomeExpr -> Text -> P SomeExpr
 buildBin op a b tyText =
   case parseWidthText tyText of
     Nothing -> fail (T.unpack ("未知类型 " <> tyText))
     Just (SomeWidth w) -> withKnownWidth w $ do
       ea <- either (fail . T.unpack) pure (operandAs a w)
       eb <- either (fail . T.unpack) pure (operandAs b w)
-      case op of
-        "addi" -> pure (SomeExpr w (mkAddI ea eb))
-        "subi" -> pure (SomeExpr w (mkSubI ea eb))
-        "muli" -> pure (SomeExpr w (mkMulI ea eb))
-        _ -> fail ("未知操作 arith." <> T.unpack op)
+      pure $ case op of
+        AddOp -> SomeExpr w (AddI w ea eb)
+        SubOp -> SomeExpr w (SubI w ea eb)
+        MulOp -> SomeExpr w (MulI w ea eb)
 
 -- | 构造 @extsi@ / @trunci@：操作数宽度必须与声明源宽度一致，
 -- 目标宽度方向由 smart constructor 检查（严格变宽 \/ 严格变窄）。
-buildConv :: Text -> SomeExpr -> Text -> Text -> P SomeExpr
+pConvOp :: ResolveEnv -> Text -> ConvOp -> P ResolveEnv
+pConvOp env result op = do
+  a <- pSsaName
+  _ <- symbol ":"
+  srcTy <- lexeme pIntTypeText
+  _ <- symbol "to"
+  dstTy <- lexeme pIntTypeText
+  (seA, env1) <- consumeOperand env a
+  se <- buildConv op seA srcTy dstTy
+  pure (insertResult result se env1)
+
+buildConv :: ConvOp -> SomeExpr -> Text -> Text -> P SomeExpr
 buildConv op a srcTyText dstTyText =
   case parseWidthText srcTyText of
     Nothing -> fail (T.unpack ("未知类型 " <> srcTyText))
@@ -176,19 +191,19 @@ buildConv op a srcTyText dstTyText =
         Nothing -> fail (T.unpack ("未知类型 " <> dstTyText))
         Just (SomeWidth wDst) -> withKnownWidth wDst $ do
           ea <- either (fail . T.unpack) pure (operandAs a wSrc)
-          let report = fail . T.unpack . renderArithError
           case op of
-            "extsi" -> either report (pure . SomeExpr wDst) (mkExtSI ea)
-            "trunci" -> either report (pure . SomeExpr wDst) (mkTruncI ea)
-            _ -> fail ("未知操作 arith." <> T.unpack op)
+            ExtOp -> report (mkExtSI ea) wDst
+            TruncOp -> report (mkTruncI ea) wDst
+  where
+    report r wDst = either (fail . T.unpack . renderArithError) (pure . SomeExpr wDst) r
 
 -- | 从文本解析一个模块。
-parseModule :: Text -> Either Text Module
+parseModule :: Text -> Either Text SomeExpr
 parseModule src =
   case runParser (sc *> pModule <* eof) "<input>" src of
     Left err -> Left (T.pack (errorBundlePretty err))
     Right m -> Right m
 
 -- | 读取文件并解析为模块。
-parseModuleFile :: FilePath -> IO (Either Text Module)
+parseModuleFile :: FilePath -> IO (Either Text SomeExpr)
 parseModuleFile path = parseModule <$> TIO.readFile path

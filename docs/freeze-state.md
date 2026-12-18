@@ -14,13 +14,13 @@
 | 模块 | 文件 | 内容 |
 |---|---|---|
 | 宽度与单例 | `src/Arith/Types.hs` | `Width`、`SWidth`、`KnownWidth`、`withKnownWidth`、`SomeWidth`、`geqWidth`、`parseWidthText` |
-| 类型化项 | `src/Arith/Expr.hs` | `Expr w` GADT、`SomeExpr`、六种 op 构造、smart constructor、`ArithError`、手写 `Eq`/`Show` |
-| 确定性打印 | `src/Arith/Print.hs` | `printExpr`、`printSomeExpr`、`printModule`，后序 SSA 命名，支持六种 op |
-| 最小律表 | `src/Arith/Laws.hs` | 5 条根节点律：`add-zero`、`sub-self`、`sub-zero`、`mul-one`、`mul-zero`，附 MLIR 出处 |
-| 单步推导 | `src/Arith/Derive.hs` | `deriveOnce` / `deriveSome` / `deriveModuleOnce`，按种子选可应用律和位置 |
-| Z/2^n 求值器 | `src/Arith/Eval.hs` | `evalExpr` / `evalSomeExpr` / `evalModule`，规范代表元 [0,2^n)，extsi 按补码符号扩展、trunci 取模 |
-| 解析与 SSA 消解 | `src/Parser.hs`、`Syntax.hs` | 支持全部六种 op：`module`、`constant`、`addi`、`subi`、`muli`、`extsi`、`trunci`；重复定义/未定义/单次使用/宽度匹配/转换方向/常量范围检查；解析后只保留最终 `SomeExpr` |
-| CLI | `app/Main.hs` | 读文件并解析，打印 Haskell `Module` 调试形式（未接 `printModule`） |
+| 类型化项 | `src/Arith/Expr.hs` | `Expr w` GADT、`SomeExpr`、六种 op 构造、smart constructor（常量范围与转换方向检查）、`ArithError`、手写 `Eq`/`Show` |
+| 确定性打印 | `src/Arith/Print.hs` | `printExpr`、`printSomeExpr`、`printModule`，后序 SSA 命名（纯计数器穿线），支持六种 op |
+| 最小律表 | `src/Arith/Laws.hs` | 5 条根节点律：`add-zero`、`sub-self`、`sub-zero`、`mul-one`、`mul-zero`，出处见源码注释 |
+| 单步推导 | `src/Arith/Derive.hs` | `deriveOnce` / `deriveSome`，候选（律×位置）展平后按种子选一个 |
+| Z/2^n 求值器 | `src/Arith/Eval.hs` | `evalExpr` / `evalSomeExpr`，规范代表元 [0,2^n)，extsi 按补码符号扩展、trunci 取模 |
+| 解析与 SSA 消解 | `src/Parser.hs` | 和类型 op 分发，支持全部六种 op；重复定义/未定义/单次使用/宽度匹配/转换方向/常量范围检查；解析后只保留最终 `SomeExpr` |
+| CLI | `app/Main.hs` | 读文件解析并打印 MLIR 文本（`printModule`） |
 | 测试 | `tests/Spec.hs`、`tests/Gen.hs`、`tests/cases/` | 36 条固定测试 + 4 条 QuickCheck 性质（各 ×1000）：roundtrip、`eval (derive t) == eval t`、extsi/trunci 方向律；`Gen.hs` 提供生成器与结构化收缩器 |
 
 ## 验证命令
@@ -46,5 +46,6 @@ cabal run mlir-mutator-lab -- tests/cases/basic.mlir
 - `deriveOnce` 只做单步；多步推导链和统计入口属于 L1。
 - 当前解析错误统一为 Megaparsec 文本，未细分 `SyntaxFailure` / `ScopeFailure` / `ArithError`。
 - 律是宽度多态的 `forall w. Expr w -> Maybe (Expr w)`，输入输出宽度相同。
-- `SomeExpr` 是存在类型包装；`Module` 只保留最终结果，SSA 名字在解析时消解。
+- `SomeExpr` 是存在类型包装；SSA 名字在解析时消解。
+- 2026-12-18 精简 pass：删除 `Module` 包装与 `Syntax.hs`、`evalModule`、`deriveModuleOnce`、二元 op 纯别名构造器、`sameWidth`、`Law` 的无人消费字段；打印器改为纯计数器穿线（移除 `transformers` 依赖）；parser 改和类型 op 分发；CLI 接 `printModule`。
 - 算子解析暂未扩展 `extsi`/`trunci`，但 `Expr` 表示和打印器已经支持它们。

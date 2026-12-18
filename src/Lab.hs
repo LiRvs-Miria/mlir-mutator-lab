@@ -1,19 +1,18 @@
+-- | 重导出桶：一条 import 带入全部 lab 模块。
 module Lab
-  ( module Derive
-  , module Eval
-  , module Expr
-  , module Laws
+  ( module Arith.Derive
+  , module Arith.Eval
+  , module Arith.Expr
+  , module Arith.Laws
   , module Parser
-  , module Print
-  , module Syntax
-  , module Types
+  , module Arith.Print
+  , module Arith.Types
   ) where
 
-import Arith.Derive as Derive
-import Arith.Eval as Eval
-import Arith.Expr as Expr
-import Arith.Laws as Laws
-import Arith.Print as Print
-import Arith.Types as Types
-import Parser as Parser
-import Syntax as Syntax
+import Arith.Derive
+import Arith.Eval
+import Arith.Expr
+import Arith.Laws
+import Parser
+import Arith.Print
+import Arith.Types

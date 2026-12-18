@@ -12,21 +12,19 @@ module Arith.Types
   , SomeWidth (..)
   , widthBits
   , widthText
-  , sameWidth
   , geqWidth
   , parseWidthText
   , allWidths
   ) where
 
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Type.Equality ((:~:) (Refl))
 
 -- | arith 子集支持的整数位宽。
 data Width = W8 | W16 | W32 | W64
-  deriving (Eq, Ord, Show, Bounded, Enum)
-
--- | 宽度类型在类型层的单例见证。
+  deriving (Eq, Ord, Show, Bounded, Enum)-- | 宽度类型在类型层的单例见证。
 data SWidth (w :: Width) where
   SW8 :: SWidth 'W8
   SW16 :: SWidth 'W16
@@ -63,7 +61,7 @@ data SomeWidth where
 deriving instance Show SomeWidth
 
 instance Eq SomeWidth where
-  SomeWidth a == SomeWidth b = sameWidth a b
+  SomeWidth a == SomeWidth b = isJust (geqWidth a b)
 
 -- | 总位宽。
 widthBits :: SWidth w -> Int
@@ -75,14 +73,6 @@ widthBits SW64 = 64
 -- | 该宽度的 MLIR 类型语法：@i8@、@i16@……
 widthText :: SWidth w -> Text
 widthText w = T.pack ("i" <> show (widthBits w))
-
--- | 运行时宽度相等判断。
-sameWidth :: SWidth a -> SWidth b -> Bool
-sameWidth SW8 SW8 = True
-sameWidth SW16 SW16 = True
-sameWidth SW32 SW32 = True
-sameWidth SW64 SW64 = True
-sameWidth _ _ = False
 
 -- | 以类型级等式证明表示的宽度相等。
 geqWidth :: SWidth a -> SWidth b -> Maybe (a :~: b)

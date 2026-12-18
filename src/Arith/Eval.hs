@@ -12,12 +12,10 @@
 module Arith.Eval
   ( evalExpr
   , evalSomeExpr
-  , evalModule
   ) where
 
 import Arith.Expr
 import Arith.Types
-import Syntax (Module (..))
 
 -- | 宽度 @n@ 对应的模数 @2^n@。
 modulus :: SWidth w -> Integer
@@ -55,7 +53,3 @@ evalExpr e = case e of
 -- | 在 @Z/2^n@ 中求值存在类型项。
 evalSomeExpr :: SomeExpr -> Integer
 evalSomeExpr (SomeExpr _ e) = evalExpr e
-
--- | 在 @Z/2^n@ 中求值模块结果。
-evalModule :: Module -> Integer
-evalModule (Module se) = evalSomeExpr se
