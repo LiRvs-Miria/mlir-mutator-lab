@@ -2,8 +2,21 @@ module Main (main) where
 
 import Data.Text (Text)
 import Data.Text qualified as T
+import Gen (genSomeExpr, genSomeWidthPair, shrinkSomeExpr)
 import MLIR.Mutator.Lab
 import System.Exit (exitFailure)
+import Test.QuickCheck
+  ( Property
+  , conjoin
+  , forAll
+  , forAllShrink
+  , isSuccess
+  , maxSuccess
+  , property
+  , quickCheckWithResult
+  , stdArgs
+  , (===)
+  )
 
 expectRight :: (Show a, Eq a) => String -> Either String a -> a -> IO ()
 expectRight name result expected =
@@ -44,6 +57,24 @@ expectLeft name result =
 mustRight :: Either ArithError (Expr w) -> Expr w
 mustRight (Left err) = error (T.unpack (renderArithError err))
 mustRight (Right e) = e
+
+-- | 运行一条 QuickCheck 性质；失败即退出非零。
+runProp :: String -> Property -> IO ()
+runProp name p = do
+  r <- quickCheckWithResult stdArgs {maxSuccess = 1000} p
+  if isSuccess r
+    then putStrLn ("PASS: " ++ name)
+    else do
+      putStrLn ("FAIL: " ++ name)
+      exitFailure
+
+-- | 在给定目标宽度下调用 smart constructor（宽度作为值传入并在其上
+-- 恢复字典，目标宽度经签名结果类型强制统一，避免字典歧义）。
+tryExtSI :: Expr w -> SWidth w' -> Either ArithError (Expr w')
+tryExtSI a w' = withKnownWidth w' (mkExtSI a)
+
+tryTruncI :: Expr w -> SWidth w' -> Either ArithError (Expr w')
+tryTruncI a w' = withKnownWidth w' (mkTruncI a)
 
 applyLawToSome :: Law -> SomeExpr -> Maybe SomeExpr
 applyLawToSome law (SomeExpr w e) = SomeExpr w <$> lawApply law e
@@ -363,6 +394,39 @@ main = do
           )
     )
     evalTargets
+
+  -- QuickCheck 性质：4 条 × 1000
+  runProp
+    "QC roundtrip：printModule ∘ parseModule = id"
+    ( forAllShrink genSomeExpr shrinkSomeExpr $ \se ->
+        parseModule (printModule (Module se)) === Right (Module se)
+    )
+  runProp
+    "QC eval (derive t) == eval t"
+    ( forAllShrink genSomeExpr shrinkSomeExpr $ \se ->
+        conjoin
+          [ case deriveSome s se of
+              Nothing -> property True
+              Just (_, _, se') -> evalSomeExpr se' === evalSomeExpr se
+          | s <- [0 .. 20 :: Int]
+          ]
+    )
+  runProp
+    "QC extsi 方向律：仅严格变宽可构造"
+    ( forAll genSomeWidthPair $ \(SomeWidth ws, SomeWidth wd) ->
+        let c = ConstI ws 0
+         in case tryExtSI c wd of
+              Right _ -> widthBits wd > widthBits ws
+              Left _ -> widthBits wd <= widthBits ws
+    )
+  runProp
+    "QC trunci 方向律：仅严格变窄可构造"
+    ( forAll genSomeWidthPair $ \(SomeWidth ws, SomeWidth wd) ->
+        let c = ConstI ws 0
+         in case tryTruncI c wd of
+              Right _ -> widthBits wd < widthBits ws
+              Left _ -> widthBits wd >= widthBits ws
+    )
 
   where
     mapLeft f = either (Left . f) Right

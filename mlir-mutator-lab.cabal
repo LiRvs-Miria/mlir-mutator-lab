@@ -43,10 +43,13 @@ test-suite mutator-lab-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   tests
   main-is:          Spec.hs
+  other-modules:    Gen
   build-depends:    base >=4.17 && <5
                   , mlir-mutator-lab
+                  , QuickCheck >=2.14 && <2.16
                   , text >=1.2 && <3
   default-language: GHC2021
   default-extensions: OverloadedStrings
                     , DataKinds
+                    , GADTs
   ghc-options:      -Wall
