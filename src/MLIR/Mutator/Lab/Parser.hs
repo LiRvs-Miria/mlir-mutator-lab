@@ -68,7 +68,7 @@ pOp env = do
     fail (T.unpack ("重复定义 " <> result))
   _ <- symbol "="
   _ <- symbol "arith."
-  op <- choice [symbol "constant", symbol "addi", symbol "subi", symbol "muli"]
+  op <- choice [symbol "constant", symbol "addi", symbol "subi", symbol "muli", symbol "extsi", symbol "trunci"]
   case op of
     "constant" -> do
       value <- lexeme (L.signed sc L.decimal)
@@ -76,16 +76,31 @@ pOp env = do
       tyText <- lexeme pIntTypeText
       se <- buildConst value tyText
       pure (insertResult result se env)
+    "addi" -> pBinOp env result op
+    "subi" -> pBinOp env result op
+    "muli" -> pBinOp env result op
     _ -> do
+      -- extsi / trunci：%a : iSrc to iDst
       a <- pSsaName
-      _ <- symbol ","
-      b <- pSsaName
       _ <- symbol ":"
-      tyText <- lexeme pIntTypeText
+      srcTy <- lexeme pIntTypeText
+      _ <- symbol "to"
+      dstTy <- lexeme pIntTypeText
       (seA, env1) <- consumeOperand env a
-      (seB, env2) <- consumeOperand env1 b
-      se <- buildBin op seA seB tyText
-      pure (insertResult result se env2)
+      se <- buildConv op seA srcTy dstTy
+      pure (insertResult result se env1)
+
+pBinOp :: ResolveEnv -> Text -> Text -> P ResolveEnv
+pBinOp env result op = do
+  a <- pSsaName
+  _ <- symbol ","
+  b <- pSsaName
+  _ <- symbol ":"
+  tyText <- lexeme pIntTypeText
+  (seA, env1) <- consumeOperand env a
+  (seB, env2) <- consumeOperand env1 b
+  se <- buildBin op seA seB tyText
+  pure (insertResult result se env2)
 
 pSsaName :: P Text
 pSsaName = lexeme $ do
@@ -149,6 +164,23 @@ buildBin op a b tyText =
         "subi" -> pure (SomeExpr w (mkSubI ea eb))
         "muli" -> pure (SomeExpr w (mkMulI ea eb))
         _ -> fail ("未知操作 arith." <> T.unpack op)
+
+-- | 构造 @extsi@ / @trunci@：操作数宽度必须与声明源宽度一致，
+-- 目标宽度方向由 smart constructor 检查（严格变宽 \/ 严格变窄）。
+buildConv :: Text -> SomeExpr -> Text -> Text -> P SomeExpr
+buildConv op a srcTyText dstTyText =
+  case parseWidthText srcTyText of
+    Nothing -> fail (T.unpack ("未知类型 " <> srcTyText))
+    Just (SomeWidth wSrc) ->
+      case parseWidthText dstTyText of
+        Nothing -> fail (T.unpack ("未知类型 " <> dstTyText))
+        Just (SomeWidth wDst) -> withKnownWidth wDst $ do
+          ea <- either (fail . T.unpack) pure (operandAs a wSrc)
+          let report = fail . T.unpack . renderArithError
+          case op of
+            "extsi" -> either report (pure . SomeExpr wDst) (mkExtSI ea)
+            "trunci" -> either report (pure . SomeExpr wDst) (mkTruncI ea)
+            _ -> fail ("未知操作 arith." <> T.unpack op)
 
 -- | 从文本解析一个模块。
 parseModule :: Text -> Either Text Module

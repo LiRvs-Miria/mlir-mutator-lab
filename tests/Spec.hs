@@ -113,7 +113,7 @@ main = do
   expectRight
     "basic.mlir"
     (mapLeft show basic)
-    (Module (SomeExpr SW8 (ConstI SW8 7)))
+    (Module (SomeExpr SW16 (ExtSI SW8 (ConstI SW8 7) SW16)))
 
   add <- parseModuleFile "tests/cases/add.mlir"
   expectRight
@@ -169,6 +169,79 @@ main = do
           exitFailure
         Left err -> do
           putStrLn ("FAIL: printModule 往返解析失败: " ++ show err)
+          exitFailure
+
+  -- extsi / trunci 解析
+  expectRight
+    "extsi 解析"
+    ( mapLeft
+        show
+        ( parseModule
+            "module {\n  %0 = arith.constant -7 : i8\n  %1 = arith.extsi %0 : i8 to i32\n}\n"
+        )
+    )
+    (Module (SomeExpr SW32 (ExtSI SW8 (ConstI SW8 (-7)) SW32)))
+
+  expectLeft
+    "extsi 同宽被拒绝"
+    ( mapLeft
+        show
+        ( parseModule
+            "module {\n  %0 = arith.constant -7 : i8\n  %1 = arith.extsi %0 : i8 to i8\n}\n"
+        )
+    )
+
+  expectLeft
+    "trunci 变宽被拒绝"
+    ( mapLeft
+        show
+        ( parseModule
+            "module {\n  %0 = arith.constant 7 : i8\n  %1 = arith.trunci %0 : i8 to i16\n}\n"
+        )
+    )
+
+  expectLeft
+    "extsi 声明源宽度不匹配被拒绝"
+    ( mapLeft
+        show
+        ( parseModule
+            "module {\n  %0 = arith.constant -7 : i8\n  %1 = arith.extsi %0 : i16 to i32\n}\n"
+        )
+    )
+
+  expectLeft
+    "trunci 未知目标宽度被拒绝"
+    ( mapLeft
+        show
+        ( parseModule
+            "module {\n  %0 = arith.constant 300 : i32\n  %1 = arith.trunci %0 : i32 to i12\n}\n"
+        )
+    )
+
+  -- 含 trunci + extsi 的模块：确定性打印与往返
+  case
+    parseModule
+      "module {\n  %0 = arith.constant 300 : i32\n  %1 = arith.trunci %0 : i32 to i8\n  %2 = arith.extsi %1 : i8 to i16\n}\n"
+    of
+    Left err -> do
+      putStrLn ("FAIL: 转换链解析失败: " ++ show err)
+      exitFailure
+    Right m -> do
+      let printed :: Text
+          printed =
+            "module {\n"
+              <> "  %0 = arith.constant 300 : i32\n"
+              <> "  %1 = arith.trunci %0 : i32 to i8\n"
+              <> "  %2 = arith.extsi %1 : i8 to i16\n"
+              <> "}\n"
+      expectRight "转换链打印确定性" (Right (printModule m)) printed
+      case parseModule (printModule m) of
+        Right m' | m' == m -> putStrLn "PASS: 转换链打印往返"
+        Right m' -> do
+          putStrLn ("FAIL: 转换链打印往返: got " ++ show m')
+          exitFailure
+        Left err -> do
+          putStrLn ("FAIL: 转换链打印往返解析失败: " ++ show err)
           exitFailure
 
   mapM_ runLawCase lawCases
