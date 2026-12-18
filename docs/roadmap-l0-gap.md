@@ -23,8 +23,8 @@
 | 项编码 + 往返性质（P1） | 编码、打印器、全部 op 解析完成；QuickCheck roundtrip 性质 ×1000 通过（`tests/Gen.hs` 生成器 + 收缩器） | — |
 | parser/printer，在 seed 子集上字节稳定（P1） | 六种 op 全支持；roundtrip 性质覆盖确定性 | — |
 | `cabal test` CI 全绿 | 本地 36 条固定测试 + 4 条 QuickCheck ×1000 全绿 | CI workflow 未恢复 |
-| 最小律表 | 5 条根节点律已接入单步推导；律的语义soundness 由 `eval (derive t) == eval t` 性质覆盖 | 多步推导链属于 L1 |
-| 单步推导生成器 | `Arith.Derive` 已实现 | 多步推导链和统计入口属于 L1 |
+| 最小律表 | 6 条根节点律（含不缩项的 `add-comm`）已接入单步与多步推导；律的语义soundness 由 `eval (derive t) == eval t` 与 `eval (chain t) == eval t` 性质覆盖 | — |
+| 单步推导生成器 | `Arith.Derive` 已实现：`deriveOnce` / `deriveSome` + `deriveChain` 多步闭环（步数预算兜底） | 统计入口属于 L1 |
 | `Z/2^n` 迷你求值器 + 等价性质 | `Arith.Eval` 已实现；任意生成项上的等价性质 ×1000 通过 | — |
 
 ## L0 移植侧差距（闭合条件，全部未开始）

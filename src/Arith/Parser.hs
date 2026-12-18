@@ -11,7 +11,6 @@ module Arith.Parser
 import Data.Map.Strict qualified as M
 import Data.Text (Text)
 import Data.Text qualified as T
-import Data.Text.IO qualified as TIO
 import Data.Type.Equality ((:~:) (Refl))
 import Text.Megaparsec (some)
 import Text.Megaparsec.Char (char, digitChar)

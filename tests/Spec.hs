@@ -101,6 +101,10 @@ lawCases =
     , "tests/cases/law-mul-zero.mlir"
     , "tests/cases/law-mul-zero.expected.mlir"
     )
+  , ( "add-comm"
+    , "tests/cases/law-add-comm.mlir"
+    , "tests/cases/law-add-comm.expected.mlir"
+    )
   ]
 
 runLawCase :: (Text, FilePath, FilePath) -> IO ()
@@ -282,37 +286,37 @@ main = do
       exitFailure
     Right m -> do
       expectTrue "单步推导可复现" (deriveSome 0 m == deriveSome 0 m)
-      case deriveSome 0 m of
-        Nothing -> expectTrue "单步推导 seed 0 有结果" False
-        Just (law, pos, r) ->
-          expectTrue
-            "单步推导 seed 0 命中根节点 mul-one"
-            ( law == "mul-one"
-                && pos == []
-                && printModule r
-                  == ( "module {\n"
-                         <> "  %0 = arith.constant 5 : i8\n"
-                         <> "  %1 = arith.constant 0 : i8\n"
-                         <> "  %2 = arith.addi %0, %1 : i8\n"
-                         <> "}\n"
-                     )
-            )
-      case deriveSome 2 m of
-        Nothing -> expectTrue "单步推导 seed 2 有结果" False
-        Just (law, pos, r) ->
-          expectTrue
-            "单步推导 seed 2 命中子节点 add-zero"
-            ( law == "add-zero"
-                && pos == [GoLeft]
-                && printModule r
-                  == ( "module {\n"
-                         <> "  %0 = arith.constant 5 : i8\n"
-                         <> "  %1 = arith.constant 1 : i8\n"
-                         <> "  %2 = arith.muli %0, %1 : i8\n"
-                         <> "}\n"
-                     )
-            )
-      let reachableLaws = [law | s <- [0 .. 5], Just (law, _, _) <- [deriveSome s m]]
+      -- 逐 seed 与律语义对账，不钉死种子→律映射（律表增删不必重算断言）：
+      -- mul-one → 根部缩项；add-zero → [GoLeft] 缩项；add-comm → [GoLeft] 翻转
+      let expectedFor law = case law of
+            "mul-one" ->
+              Just
+                ( SomeExpr SW8 (AddI SW8 (ConstI SW8 5) (ConstI SW8 0))
+                , []
+                )
+            "add-zero" ->
+              Just
+                ( SomeExpr SW8 (MulI SW8 (ConstI SW8 5) (ConstI SW8 1))
+                , [GoLeft]
+                )
+            "add-comm" ->
+              Just
+                ( SomeExpr SW8 (MulI SW8 (AddI SW8 (ConstI SW8 0) (ConstI SW8 5)) (ConstI SW8 1))
+                , [GoLeft]
+                )
+            _ -> Nothing
+      mapM_
+        ( \s -> case deriveSome s m of
+            Nothing -> expectTrue ("单步推导 seed " ++ show s ++ " 有结果") False
+            Just (law, pos, r) -> case expectedFor law of
+              Just (er, epos) ->
+                expectTrue
+                  ("单步推导 seed " ++ show s ++ " 与律 " ++ T.unpack law ++ " 语义一致")
+                  (r == er && pos == epos)
+              Nothing -> expectTrue ("未知律 " ++ T.unpack law) False
+        )
+        [0 .. 9 :: Int]
+      let reachableLaws = [law | s <- [0 .. 9], Just (law, _, _) <- [deriveSome s m]]
       expectTrue
         "不同种子可命中不同律"
         ("mul-one" `elem` reachableLaws && "add-zero" `elem` reachableLaws)
@@ -393,7 +397,32 @@ main = do
     )
     evalTargets
 
-  -- QuickCheck 性质：4 条 × 1000
+  -- 闭环：解析 → 随机律链 → 打印 → 再解析 → 求值不变
+  closedInput <- parseModuleFile "tests/cases/derive-multi.mlir"
+  case closedInput of
+    Left err -> do
+      putStrLn ("FAIL: 闭环输入解析失败: " ++ show err)
+      exitFailure
+    Right m0 -> do
+      let chain = deriveChain 42 10 m0
+          final = case reverse chain of
+            (_, _, f) : _ -> f
+            [] -> m0
+          reparsed = parseModule (printModule final)
+      expectTrue
+        "闭环：链非空（add-comm 不缩项，预算可跑满）"
+        (not (null chain))
+      expectTrue "闭环：同 seed 确定性" (deriveChain 42 10 m0 == deriveChain 42 10 m0)
+      case reparsed of
+        Right m1 ->
+          expectTrue
+            "闭环：终态打印可重解析且求值不变"
+            (evalSomeExpr m1 == evalSomeExpr m0)
+        Left err -> do
+          putStrLn ("FAIL: 闭环终态重解析失败: " ++ show err)
+          exitFailure
+
+  -- QuickCheck 性质：5 条 × 1000
   runProp
     "QC roundtrip：printModule ∘ parseModule = id"
     ( forAllShrink genSomeExpr shrinkSomeExpr $ \se ->
@@ -424,6 +453,16 @@ main = do
          in case tryTruncI c wd of
               Right _ -> widthBits wd < widthBits ws
               Left _ -> widthBits wd >= widthBits ws
+    )
+  runProp
+    "QC eval (chain t) == eval t"
+    ( forAll genSomeExpr $ \se ->
+        conjoin
+          [ case reverse (deriveChain s 20 se) of
+              [] -> property True
+              (_, _, f) : _ -> evalSomeExpr f === evalSomeExpr se
+          | s <- [0 .. 5 :: Int]
+          ]
     )
 
   where

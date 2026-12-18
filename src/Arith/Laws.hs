@@ -55,6 +55,14 @@ minimalLaws =
           MulI _ _ y@(ConstI _ 0) -> Just y
           _ -> Nothing
       }
+  , Law
+      { lawName = "add-comm"
+      -- addi(a, b) -> addi(b, a)；不缩项（打破合流，步数预算承重）。
+      -- 出处 MLIR arith::AddIOp 带 Commutative trait (ArithOps.td)
+      , lawApply = \e -> case e of
+          AddI w a b -> Just (AddI w b a)
+          _ -> Nothing
+      }
   ]
 
 -- | 按名字查找律。

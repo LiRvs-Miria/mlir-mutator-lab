@@ -5,6 +5,7 @@ module Arith.Derive
   , Derivation (..)
   , deriveOnce
   , deriveSome
+  , deriveChain
   ) where
 
 import Data.Bits (shiftR, xor)
@@ -72,6 +73,19 @@ deriveSome :: Int -> SomeExpr -> Maybe (Text, [Step], SomeExpr)
 deriveSome seed (SomeExpr w e) = do
   Derivation name pos result <- deriveOnce seed e
   pure (name, pos, SomeExpr w result)
+
+-- | 多步推导闭环：最多 steps 步，无可应用律即提前停止；第 i 步用
+-- seed+i 作种子。除不缩项的 @add-comm@ 外各律严格缩项、自然终止，
+-- 预算保证不缩项律存在时同样终止。每步保持 @Z/2^n@ 求值不变，
+-- 故整条链等值。
+deriveChain :: Int -> Int -> SomeExpr -> [(Text, [Step], SomeExpr)]
+deriveChain seed steps se0 = go 0 steps se0 []
+  where
+    go _ 0 _ acc = reverse acc
+    go i n cur acc =
+      case deriveSome (seed + i) cur of
+        Nothing -> reverse acc
+        Just step@(_, _, next) -> go (i + 1) (n - 1) next (step : acc)
 
 -- 确定性伪随机数（SplitMix64）。
 newtype Gen = Gen Word64
