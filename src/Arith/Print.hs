@@ -1,25 +1,18 @@
--- | Deterministic SSA linearization: a typed term tree prints as an
--- op stream where every subterm becomes one op line, names are
--- assigned in post-order (@%0@, @%1@, ...), and the last line's result
--- is the value of the whole term.
---
--- The printer never emits sharing: the op stream is always a tree in
--- SSA clothing, which is what makes parse . print byte-stable.
-module MLIR.Mutator.Lab.Arith.Print
+module Arith.Print
   ( printExpr
   , printSomeExpr
+  , printModule
   ) where
 
 import Control.Monad.Trans.State.Strict (State, get, put, runState)
 import Data.Text (Text)
 import Data.Text qualified as T
 
-import MLIR.Mutator.Lab.Arith.Expr (Expr (..))
-import MLIR.Mutator.Lab.Arith.Parse (SomeExpr (..))
-import MLIR.Mutator.Lab.Arith.Types
+import Arith.Expr
+import Arith.Types
+import Syntax (Module (..))
 
--- | Emit one fresh SSA name and prepend its op line to the
--- accumulated (reversed) stream.
+-- | 发出一个新的 SSA 名字，并把对应的 op 行追加到行列表。
 fresh :: (Text -> (Text, [Text])) -> State Int (Text, [Text])
 fresh k = do
   i <- get
@@ -57,7 +50,7 @@ emitConv op w a w' = do
     , la
     )
 
--- | Multi-line op stream; the result value is the last line's name.
+-- | 确定性打印：每个子项一行，SSA 名字按后序分配，结果在最后一行。
 printExpr :: KnownWidth w => Expr w -> Text
 printExpr e = T.intercalate "\n" ls
   where
@@ -65,3 +58,10 @@ printExpr e = T.intercalate "\n" ls
 
 printSomeExpr :: SomeExpr -> Text
 printSomeExpr (SomeExpr w e) = withKnownWidth w (printExpr e)
+
+-- | 打印完整的 module 包装。
+printModule :: Module -> Text
+printModule (Module se) =
+  "module {\n"
+    <> T.unlines ["  " <> line | line <- T.lines (printSomeExpr se)]
+    <> "}\n"
