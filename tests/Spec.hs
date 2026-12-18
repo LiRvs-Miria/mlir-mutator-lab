@@ -40,6 +40,11 @@ expectLeft name result =
       putStrLn ("FAIL: " ++ name ++ ": expected failure, got " ++ show actual)
       exitFailure
 
+-- | 构造期错误在测试里视为致命（smart constructor 用法本身写错）。
+mustRight :: Either ArithError (Expr w) -> Expr w
+mustRight (Left err) = error (T.unpack (renderArithError err))
+mustRight (Right e) = e
+
 applyLawToSome :: Law -> SomeExpr -> Maybe SomeExpr
 applyLawToSome law (SomeExpr w e) = SomeExpr w <$> lawApply law e
 
@@ -216,6 +221,75 @@ main = do
     Left err -> do
       putStrLn ("FAIL: basic.mlir 解析失败: " ++ show err)
       exitFailure
+
+  -- Z/2^n 求值器：单元语义
+  expectTrue "eval i8 (-7) = 249" (evalExpr (ConstI SW8 (-7)) == 249)
+  expectTrue
+    "eval addi 127+1 回绕为 128"
+    (evalExpr (mkAddI (ConstI SW8 127) (ConstI SW8 1)) == 128)
+  expectTrue
+    "eval subi 0-1 = 255"
+    (evalExpr (mkSubI (ConstI SW8 0) (ConstI SW8 1)) == 255)
+  expectTrue
+    "eval muli 16*16 回绕为 0"
+    (evalExpr (mkMulI (ConstI SW8 16) (ConstI SW8 16)) == 0)
+  expectTrue
+    "eval extsi i8 (-1) -> i32 = 2^32-1"
+    ( evalExpr (mustRight (mkExtSI (ConstI SW8 (-1)) :: Either ArithError (Expr W32)))
+        == 2 ^ (32 :: Int) - 1
+    )
+  expectTrue
+    "eval extsi i8 5 -> i16 数值不变"
+    (evalExpr (mustRight (mkExtSI (ConstI SW8 5) :: Either ArithError (Expr W16))) == 5)
+  expectTrue
+    "eval trunci i32 300 -> i8 = 44"
+    (evalExpr (mustRight (mkTruncI (ConstI SW32 300) :: Either ArithError (Expr W8))) == 44)
+  expectTrue
+    "eval trunci i32 (-1) -> i8 = 255"
+    (evalExpr (mustRight (mkTruncI (ConstI SW32 (-1)) :: Either ArithError (Expr W8))) == 255)
+
+  -- 含 extsi/trunci 的项：200（i16）截断到 i8 再符号扩展到 i32，乘 1。
+  let convTerm :: Expr W32
+      convTerm =
+        let t = mustRight (mkTruncI (mkAddI (ConstI SW16 200) (ConstI SW16 0)) :: Either ArithError (Expr W8))
+            e = mustRight (mkExtSI t :: Either ArithError (Expr W32))
+         in mkMulI e (ConstI SW32 1)
+  expectTrue "eval convTerm = 2^32-56" (evalExpr convTerm == 2 ^ (32 :: Int) - 56)
+  expectTrue
+    "eval (derive t) == eval t (convTerm, seed 0..63)"
+    ( and
+        [ case deriveOnce s convTerm of
+            Nothing -> False
+            Just d -> evalExpr (derivationResult d) == evalExpr convTerm
+        | s <- [0 .. 63]
+        ]
+    )
+
+  -- 等价性质：单步推导在 Z/2^n 中保持求值结果。
+  evalTargets <-
+    traverse
+      ( \p -> do
+          r <- parseModuleFile p
+          case r of
+            Left err -> do
+              putStrLn ("FAIL: eval 输入解析失败 " ++ p ++ ": " ++ show err)
+              exitFailure
+            Right m -> pure (p, m)
+      )
+      ["tests/cases/basic.mlir", "tests/cases/add.mlir", "tests/cases/derive-multi.mlir"]
+  mapM_
+    ( \(p, m) ->
+        expectTrue
+          ("eval (derive t) == eval t (" ++ p ++ ", seed 0..63)")
+          ( and
+              [ case deriveModuleOnce s m of
+                  Nothing -> True
+                  Just (_, _, m') -> evalModule m' == evalModule m
+              | s <- [0 .. 63]
+              ]
+          )
+    )
+    evalTargets
 
   where
     mapLeft f = either (Left . f) Right
