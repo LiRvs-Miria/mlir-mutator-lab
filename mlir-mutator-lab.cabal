@@ -8,6 +8,7 @@ author:             LiRvs
 maintainer:         1753531985@qq.com
 build-type:         Simple
 extra-source-files: tests/cases/*.mlir
+                  , tests/cases/laws/*.mlir
 
 library
   hs-source-dirs:   src

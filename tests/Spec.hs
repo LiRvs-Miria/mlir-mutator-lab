@@ -81,30 +81,11 @@ applyLawToSome law (SomeExpr w e) = SomeExpr w <$> lawApply law e
 
 lawCases :: [(Text, FilePath, FilePath)]
 lawCases =
-  [ ( "add-zero"
-    , "tests/cases/law-add-zero.mlir"
-    , "tests/cases/law-add-zero.expected.mlir"
+  [ ( lawName l
+    , "tests/cases/laws/law-" <> T.unpack (lawName l) <> ".mlir"
+    , "tests/cases/laws/law-" <> T.unpack (lawName l) <> ".expected.mlir"
     )
-  , ( "sub-self"
-    , "tests/cases/law-sub-self.mlir"
-    , "tests/cases/law-sub-self.expected.mlir"
-    )
-  , ( "sub-zero"
-    , "tests/cases/law-sub-zero.mlir"
-    , "tests/cases/law-sub-zero.expected.mlir"
-    )
-  , ( "mul-one"
-    , "tests/cases/law-mul-one.mlir"
-    , "tests/cases/law-mul-one.expected.mlir"
-    )
-  , ( "mul-zero"
-    , "tests/cases/law-mul-zero.mlir"
-    , "tests/cases/law-mul-zero.expected.mlir"
-    )
-  , ( "add-comm"
-    , "tests/cases/law-add-comm.mlir"
-    , "tests/cases/law-add-comm.expected.mlir"
-    )
+  | l <- minimalLaws
   ]
 
 runLawCase :: (Text, FilePath, FilePath) -> IO ()
@@ -286,37 +267,24 @@ main = do
       exitFailure
     Right m -> do
       expectTrue "单步推导可复现" (deriveSome 0 m == deriveSome 0 m)
-      -- 逐 seed 与律语义对账，不钉死种子→律映射（律表增删不必重算断言）：
-      -- mul-one → 根部缩项；add-zero → [GoLeft] 缩项；add-comm → [GoLeft] 翻转
-      let expectedFor law = case law of
-            "mul-one" ->
-              Just
-                ( SomeExpr SW8 (AddI SW8 (ConstI SW8 5) (ConstI SW8 0))
-                , []
-                )
-            "add-zero" ->
-              Just
-                ( SomeExpr SW8 (MulI SW8 (ConstI SW8 5) (ConstI SW8 1))
-                , [GoLeft]
-                )
-            "add-comm" ->
-              Just
-                ( SomeExpr SW8 (MulI SW8 (AddI SW8 (ConstI SW8 0) (ConstI SW8 5)) (ConstI SW8 1))
-                , [GoLeft]
-                )
-            _ -> Nothing
+      -- 逐 seed 与律语义对账：结果必须是“该律在声称位置”的直接应用，
+      -- 且 eval 保持——律表增删不必改断言
+      let stepResults (SomeExpr w e) l =
+            [(p, SomeExpr w r) | (p, r) <- lawPositions l e]
       mapM_
         ( \s -> case deriveSome s m of
             Nothing -> expectTrue ("单步推导 seed " ++ show s ++ " 有结果") False
-            Just (law, pos, r) -> case expectedFor law of
-              Just (er, epos) ->
+            Just (law, pos, r) -> case findLaw law of
+              Nothing -> expectTrue ("未知律 " ++ T.unpack law) False
+              Just l ->
                 expectTrue
                   ("单步推导 seed " ++ show s ++ " 与律 " ++ T.unpack law ++ " 语义一致")
-                  (r == er && pos == epos)
-              Nothing -> expectTrue ("未知律 " ++ T.unpack law) False
+                  ( (pos, r) `elem` stepResults m l
+                      && evalSomeExpr r == evalSomeExpr m
+                  )
         )
-        [0 .. 9 :: Int]
-      let reachableLaws = [law | s <- [0 .. 9], Just (law, _, _) <- [deriveSome s m]]
+        [0 .. 15 :: Int]
+      let reachableLaws = [law | s <- [0 .. 15], Just (law, _, _) <- [deriveSome s m]]
       expectTrue
         "不同种子可命中不同律"
         ("mul-one" `elem` reachableLaws && "add-zero" `elem` reachableLaws)

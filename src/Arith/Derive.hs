@@ -3,6 +3,7 @@
 module Arith.Derive
   ( Step (..)
   , Derivation (..)
+  , lawPositions
   , deriveOnce
   , deriveSome
   , deriveChain
