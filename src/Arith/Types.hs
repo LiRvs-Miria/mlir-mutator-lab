@@ -4,7 +4,7 @@
 {-# LANGUAGE StandaloneDeriving #-}
 
 -- | @arith@ 子集的宽度类型与单例见证。
-module MLIR.Mutator.Lab.Arith.Types
+module Arith.Types
   ( Width (..)
   , SWidth (..)
   , KnownWidth (..)

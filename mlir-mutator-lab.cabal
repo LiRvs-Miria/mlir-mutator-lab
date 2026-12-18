@@ -11,15 +11,15 @@ extra-source-files: tests/cases/*.mlir
 
 library
   hs-source-dirs:   src
-  exposed-modules:  MLIR.Mutator.Lab
-                  , MLIR.Mutator.Lab.Arith.Derive
-                  , MLIR.Mutator.Lab.Arith.Eval
-                  , MLIR.Mutator.Lab.Arith.Expr
-                  , MLIR.Mutator.Lab.Arith.Laws
-                  , MLIR.Mutator.Lab.Arith.Print
-                  , MLIR.Mutator.Lab.Arith.Types
-                  , MLIR.Mutator.Lab.Parser
-                  , MLIR.Mutator.Lab.Syntax
+  exposed-modules:  Lab
+                  , Arith.Derive
+                  , Arith.Eval
+                  , Arith.Expr
+                  , Arith.Laws
+                  , Arith.Print
+                  , Arith.Types
+                  , Parser
+                  , Syntax
   build-depends:    base >=4.17 && <5
                   , containers >=0.6 && <0.9
                   , megaparsec >=9.0 && <10

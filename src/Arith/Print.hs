@@ -1,4 +1,4 @@
-module MLIR.Mutator.Lab.Arith.Print
+module Arith.Print
   ( printExpr
   , printSomeExpr
   , printModule
@@ -8,9 +8,9 @@ import Control.Monad.Trans.State.Strict (State, get, put, runState)
 import Data.Text (Text)
 import Data.Text qualified as T
 
-import MLIR.Mutator.Lab.Arith.Expr
-import MLIR.Mutator.Lab.Arith.Types
-import MLIR.Mutator.Lab.Syntax (Module (..))
+import Arith.Expr
+import Arith.Types
+import Syntax (Module (..))
 
 -- | 发出一个新的 SSA 名字，并把对应的 op 行追加到行列表。
 fresh :: (Text -> (Text, [Text])) -> State Int (Text, [Text])

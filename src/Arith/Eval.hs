@@ -9,15 +9,15 @@
 --   * @addi@ \/ @subi@ \/ @muli@ 是 @Z/2^n@ 上的环运算；
 --   * @extsi@ 先按源宽度读成有符号数，再取目标宽度的规范代表元；
 --   * @trunci@ 直接对目标宽度取模。
-module MLIR.Mutator.Lab.Arith.Eval
+module Arith.Eval
   ( evalExpr
   , evalSomeExpr
   , evalModule
   ) where
 
-import MLIR.Mutator.Lab.Arith.Expr
-import MLIR.Mutator.Lab.Arith.Types
-import MLIR.Mutator.Lab.Syntax (Module (..))
+import Arith.Expr
+import Arith.Types
+import Syntax (Module (..))
 
 -- | 宽度 @n@ 对应的模数 @2^n@。
 modulus :: SWidth w -> Integer

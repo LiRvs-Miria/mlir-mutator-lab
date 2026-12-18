@@ -1,6 +1,6 @@
 {-# LANGUAGE GADTs #-}
 
-module MLIR.Mutator.Lab.Parser
+module Parser
   ( parseModule
   , parseModuleFile
   ) where
@@ -19,9 +19,9 @@ import Text.Megaparsec
 import Text.Megaparsec.Char
 import Text.Megaparsec.Char.Lexer qualified as L
 
-import MLIR.Mutator.Lab.Arith.Expr
-import MLIR.Mutator.Lab.Arith.Types
-import MLIR.Mutator.Lab.Syntax
+import Arith.Expr
+import Arith.Types
+import Syntax
 
 type P = Parsec Void Text
 

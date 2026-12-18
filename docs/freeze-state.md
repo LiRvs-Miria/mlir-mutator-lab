@@ -13,13 +13,13 @@
 
 | 模块 | 文件 | 内容 |
 |---|---|---|
-| 宽度与单例 | `src/MLIR/Mutator/Lab/Arith/Types.hs` | `Width`、`SWidth`、`KnownWidth`、`withKnownWidth`、`SomeWidth`、`geqWidth`、`parseWidthText` |
-| 类型化项 | `src/MLIR/Mutator/Lab/Arith/Expr.hs` | `Expr w` GADT、`SomeExpr`、六种 op 构造、smart constructor、`ArithError`、手写 `Eq`/`Show` |
-| 确定性打印 | `src/MLIR/Mutator/Lab/Arith/Print.hs` | `printExpr`、`printSomeExpr`、`printModule`，后序 SSA 命名，支持六种 op |
-| 最小律表 | `src/MLIR/Mutator/Lab/Arith/Laws.hs` | 5 条根节点律：`add-zero`、`sub-self`、`sub-zero`、`mul-one`、`mul-zero`，附 MLIR 出处 |
-| 单步推导 | `src/MLIR/Mutator/Lab/Arith/Derive.hs` | `deriveOnce` / `deriveSome` / `deriveModuleOnce`，按种子选可应用律和位置 |
-| Z/2^n 求值器 | `src/MLIR/Mutator/Lab/Arith/Eval.hs` | `evalExpr` / `evalSomeExpr` / `evalModule`，规范代表元 [0,2^n)，extsi 按补码符号扩展、trunci 取模 |
-| 解析与 SSA 消解 | `src/MLIR/Mutator/Lab/Parser.hs`、`Syntax.hs` | 支持全部六种 op：`module`、`constant`、`addi`、`subi`、`muli`、`extsi`、`trunci`；重复定义/未定义/单次使用/宽度匹配/转换方向/常量范围检查；解析后只保留最终 `SomeExpr` |
+| 宽度与单例 | `src/Arith/Types.hs` | `Width`、`SWidth`、`KnownWidth`、`withKnownWidth`、`SomeWidth`、`geqWidth`、`parseWidthText` |
+| 类型化项 | `src/Arith/Expr.hs` | `Expr w` GADT、`SomeExpr`、六种 op 构造、smart constructor、`ArithError`、手写 `Eq`/`Show` |
+| 确定性打印 | `src/Arith/Print.hs` | `printExpr`、`printSomeExpr`、`printModule`，后序 SSA 命名，支持六种 op |
+| 最小律表 | `src/Arith/Laws.hs` | 5 条根节点律：`add-zero`、`sub-self`、`sub-zero`、`mul-one`、`mul-zero`，附 MLIR 出处 |
+| 单步推导 | `src/Arith/Derive.hs` | `deriveOnce` / `deriveSome` / `deriveModuleOnce`，按种子选可应用律和位置 |
+| Z/2^n 求值器 | `src/Arith/Eval.hs` | `evalExpr` / `evalSomeExpr` / `evalModule`，规范代表元 [0,2^n)，extsi 按补码符号扩展、trunci 取模 |
+| 解析与 SSA 消解 | `src/Parser.hs`、`Syntax.hs` | 支持全部六种 op：`module`、`constant`、`addi`、`subi`、`muli`、`extsi`、`trunci`；重复定义/未定义/单次使用/宽度匹配/转换方向/常量范围检查；解析后只保留最终 `SomeExpr` |
 | CLI | `app/Main.hs` | 读文件并解析，打印 Haskell `Module` 调试形式（未接 `printModule`） |
 | 测试 | `tests/Spec.hs`、`tests/Gen.hs`、`tests/cases/` | 36 条固定测试 + 4 条 QuickCheck 性质（各 ×1000）：roundtrip、`eval (derive t) == eval t`、extsi/trunci 方向律；`Gen.hs` 提供生成器与结构化收缩器 |
 
@@ -31,7 +31,7 @@ cabal test all --test-show-details=direct
 cabal run mlir-mutator-lab -- tests/cases/basic.mlir
 ```
 
-手动看律或推导可在 GHCi 中用 `cabal repl`，导入 `MLIR.Mutator.Lab`；注意多行 `let` 要用 `:{` ... `:}` 包起来。
+手动看律或推导可在 GHCi 中用 `cabal repl`，导入 `Lab`；注意多行 `let` 要用 `:{` ... `:}` 包起来。
 
 ## 恢复后的待办（按优先级）
 

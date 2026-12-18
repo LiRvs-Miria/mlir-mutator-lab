@@ -1,7 +1,7 @@
 module Main (main) where
 
 import Data.Text qualified as T
-import MLIR.Mutator.Lab
+import Lab
 import System.Environment (getArgs)
 import System.Exit (die)
 

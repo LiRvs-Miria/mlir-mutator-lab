@@ -1,6 +1,6 @@
 {-# LANGUAGE GADTs #-}
 
-module MLIR.Mutator.Lab.Arith.Derive
+module Arith.Derive
   ( Step (..)
   , Derivation (..)
   , deriveOnce
@@ -12,9 +12,9 @@ import Data.Bits (shiftR, xor)
 import Data.Text (Text)
 import Data.Word (Word64)
 
-import MLIR.Mutator.Lab.Arith.Expr
-import MLIR.Mutator.Lab.Arith.Laws
-import MLIR.Mutator.Lab.Syntax (Module (..))
+import Arith.Expr
+import Arith.Laws
+import Syntax (Module (..))
 
 -- | 从根到被重写子项的位置路径。
 data Step = GoLeft | GoRight | GoChild

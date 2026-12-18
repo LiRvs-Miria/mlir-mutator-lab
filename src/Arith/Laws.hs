@@ -1,6 +1,6 @@
 {-# LANGUAGE RankNTypes #-}
 
-module MLIR.Mutator.Lab.Arith.Laws
+module Arith.Laws
   ( Law (..)
   , minimalLaws
   , findLaw
@@ -8,7 +8,7 @@ module MLIR.Mutator.Lab.Arith.Laws
 
 import Data.Text (Text)
 
-import MLIR.Mutator.Lab.Arith.Expr
+import Arith.Expr
 
 -- | 一条等式律：名字、说明、MLIR 出处，以及在项根部尝试应用一次。
 data Law = Law

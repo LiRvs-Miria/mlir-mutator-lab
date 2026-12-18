@@ -4,7 +4,7 @@
 {-# LANGUAGE StandaloneDeriving #-}
 
 -- | arith 子集的类型化项代数。
-module MLIR.Mutator.Lab.Arith.Expr
+module Arith.Expr
   ( Expr (..)
   , SomeExpr (..)
   , mkConstI
@@ -23,7 +23,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Type.Equality ((:~:) (Refl))
 
-import MLIR.Mutator.Lab.Arith.Types
+import Arith.Types
 
 -- | 类型化的 arith 项；类型下标是结果位宽。
 data Expr (w :: Width) where

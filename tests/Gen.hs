@@ -19,8 +19,8 @@ module Gen
 
 import Test.QuickCheck
 
-import MLIR.Mutator.Lab.Arith.Expr
-import MLIR.Mutator.Lab.Arith.Types
+import Arith.Expr
+import Arith.Types
 
 -- | 随机选一个支持的位宽。
 genSomeWidth :: Gen SomeWidth

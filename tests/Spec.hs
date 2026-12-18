@@ -3,7 +3,7 @@ module Main (main) where
 import Data.Text (Text)
 import Data.Text qualified as T
 import Gen (genSomeExpr, genSomeWidthPair, shrinkSomeExpr)
-import MLIR.Mutator.Lab
+import Lab
 import System.Exit (exitFailure)
 import Test.QuickCheck
   ( Property
