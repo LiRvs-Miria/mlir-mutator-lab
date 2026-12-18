@@ -19,7 +19,7 @@
 | 最小律表 | `src/Arith/Laws.hs` | 5 条根节点律：`add-zero`、`sub-self`、`sub-zero`、`mul-one`、`mul-zero`，出处见源码注释 |
 | 单步推导 | `src/Arith/Derive.hs` | `deriveOnce` / `deriveSome`，候选（律×位置）展平后按种子选一个 |
 | Z/2^n 求值器 | `src/Arith/Eval.hs` | `evalExpr` / `evalSomeExpr`，规范代表元 [0,2^n)，extsi 按补码符号扩展、trunci 取模 |
-| 解析与 SSA 消解 | `src/Parser.hs` | 和类型 op 分发，支持全部六种 op；重复定义/未定义/单次使用/宽度匹配/转换方向/常量范围检查；解析后只保留最终 `SomeExpr` |
+| 解析与 SSA 消解 | `src/Parser.hs`（通用 MLIR 骨架：module/SSA/行脚手架，`OpTable` 表驱动）+ `src/Arith/Parser.hs`（arith 方言表：六 op 格式、宽度检查、类型化项构造） | 重复定义/未定义/单次使用/宽度匹配/转换方向/常量范围检查；解析后只保留最终 `SomeExpr`；新方言 = 新表 + 新类型化代数，通用层不动 |
 | CLI | `app/Main.hs` | 读文件解析并打印 MLIR 文本（`printModule`） |
 | 测试 | `tests/Spec.hs`、`tests/Gen.hs`、`tests/cases/` | 36 条固定测试 + 4 条 QuickCheck 性质（各 ×1000）：roundtrip、`eval (derive t) == eval t`、extsi/trunci 方向律；`Gen.hs` 提供生成器与结构化收缩器 |
 

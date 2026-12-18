@@ -16,6 +16,7 @@ library
                   , Arith.Eval
                   , Arith.Expr
                   , Arith.Laws
+                  , Arith.Parser
                   , Arith.Print
                   , Arith.Types
                   , Parser
